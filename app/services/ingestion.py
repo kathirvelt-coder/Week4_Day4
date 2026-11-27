@@ -46,50 +46,6 @@ collection = chroma_client.get_or_create_collection(
 
 
 # ==========================================
-# PDF TEXT EXTRACTION
-# ==========================================
-
-def extract_pdf_text(file_bytes: bytes) -> str:
-    """Extract text from a PDF document."""
-
-    text_parts = []
-
-    with pymupdf.open(
-        stream=file_bytes,
-        filetype="pdf"
-    ) as pdf:
-
-        for page in pdf:
-            page_text = page.get_text()
-
-            if page_text.strip():
-                text_parts.append(page_text)
-
-    return "\n".join(text_parts)
-
-
-# ==========================================
-# WORD TEXT EXTRACTION
-# ==========================================
-
-def extract_docx_text(file_bytes: bytes) -> str:
-    """Extract text from a Word document."""
-
-    word_document = Document(
-        BytesIO(file_bytes)
-    )
-
-    paragraphs = []
-
-    for paragraph in word_document.paragraphs:
-
-        if paragraph.text.strip():
-            paragraphs.append(paragraph.text)
-
-    return "\n".join(paragraphs)
-
-
-# ==========================================
 # TEXT CHUNKING
 # ==========================================
 
@@ -102,13 +58,10 @@ def split_into_chunks(text: str) -> list[str]:
         return []
 
     chunks = []
-
     start = 0
 
     while start < len(text):
-
         end = start + CHUNK_SIZE
-
         chunk = text[start:end].strip()
 
         if chunk:
@@ -123,6 +76,47 @@ def split_into_chunks(text: str) -> list[str]:
 
 
 # ==========================================
+# PDF EXTRACTION WITH PAGE NUMBERS
+# ==========================================
+
+def extract_pdf_pages(file_bytes: bytes) -> list[tuple[int, str]]:
+    """Extract text separately from each PDF page."""
+
+    pages = []
+
+    with pymupdf.open(
+        stream=file_bytes,
+        filetype="pdf"
+    ) as pdf:
+
+        for page_number, page in enumerate(pdf, start=1):
+            page_text = page.get_text().strip()
+
+            if page_text:
+                pages.append((page_number, page_text))
+
+    return pages
+
+
+# ==========================================
+# WORD EXTRACTION
+# ==========================================
+
+def extract_docx_text(file_bytes: bytes) -> str:
+    """Extract text from a Word document."""
+
+    word_document = Document(BytesIO(file_bytes))
+
+    paragraphs = []
+
+    for paragraph in word_document.paragraphs:
+        if paragraph.text.strip():
+            paragraphs.append(paragraph.text)
+
+    return "\n".join(paragraphs)
+
+
+# ==========================================
 # DOCUMENT INGESTION
 # ==========================================
 
@@ -132,30 +126,45 @@ def ingest_document(
 ) -> dict:
     """
     Extract, chunk, embed and store a document.
+    Each chunk stores its source filename and page number.
     """
 
     extension = Path(filename).suffix.lower()
 
-    # Extract text based on file type
+    document_chunks = []
+    chunk_page_numbers = []
+
+    # PDF: preserve actual page numbers
     if extension == ".pdf":
 
-        extracted_text = extract_pdf_text(file_bytes)
+        pages = extract_pdf_pages(file_bytes)
 
+        for page_number, page_text in pages:
+
+            page_chunks = split_into_chunks(page_text)
+
+            for chunk in page_chunks:
+                document_chunks.append(chunk)
+                chunk_page_numbers.append(page_number)
+
+    # DOCX: page number is unknown
     elif extension == ".docx":
 
         extracted_text = extract_docx_text(file_bytes)
 
-    else:
+        document_chunks = split_into_chunks(extracted_text)
 
+        # -1 means page number is unavailable
+        chunk_page_numbers = [
+            -1 for _ in document_chunks
+        ]
+
+    else:
         raise ValueError(
             "Only PDF and DOCX files are supported"
         )
 
-    # Split text into chunks
-    chunks = split_into_chunks(extracted_text)
-
-    if not chunks:
-
+    if not document_chunks:
         raise ValueError(
             "No readable text found in the document"
         )
@@ -165,41 +174,43 @@ def ingest_document(
 
     # Generate embeddings
     embeddings = embedding_model.encode(
-        chunks
+        document_chunks
     ).tolist()
 
     # Generate unique chunk IDs
     chunk_ids = [
         f"{document_id}_{index}"
-        for index in range(len(chunks))
+        for index in range(len(document_chunks))
     ]
 
     # Prepare metadata
-    metadatas = [
-        {
+    metadatas = []
+
+    for index, chunk in enumerate(document_chunks):
+
+        metadatas.append({
             "document_id": document_id,
             "filename": filename,
-            "chunk_index": index
-        }
-        for index in range(len(chunks))
-    ]
+            "chunk_index": index,
+            "page_number": chunk_page_numbers[index]
+        })
 
     # Store in ChromaDB
     collection.add(
         ids=chunk_ids,
-        documents=chunks,
+        documents=document_chunks,
         embeddings=embeddings,
         metadatas=metadatas
     )
 
     print(
         f"Document stored: {filename}, "
-        f"Chunks: {len(chunks)}"
+        f"Chunks: {len(document_chunks)}"
     )
 
     return {
         "id": document_id,
-        "chunks": len(chunks)
+        "chunks": len(document_chunks)
     }
 
 
@@ -208,10 +219,7 @@ def ingest_document(
 # ==========================================
 
 def list_documents() -> list[dict]:
-    """
-    Retrieve unique uploaded documents
-    directly from persistent ChromaDB storage.
-    """
+    """Retrieve unique documents from persistent ChromaDB."""
 
     stored_data = collection.get(
         include=["metadatas"]
