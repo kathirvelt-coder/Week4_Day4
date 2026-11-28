@@ -1,0 +1,30 @@
+ID,Category,Question,Expected,Actual,Status,Response_Time_Seconds,Expected_Tool
+DOC-01,document,How many casual leave days are employees eligible for per year?,12,Employees are eligible for 12 casual leave days per year according to the policy documents.,PASS,32.68,RAG retrieval
+DOC-02,document,What is the maximum number of casual leave days allowed in a single application?,5,The maximum number of casual leave days allowed in a single application is 5 days.,PASS,11.37,RAG retrieval
+DOC-03,document,What are the normal office working hours?,0900 hours,The normal office working hours are from 0900 hours to 1700 hours.,PASS,15.78,RAG retrieval
+UN-01,unanswerable,How many sick leave days are employees eligible for?,I don't know.,I don't know.,PASS,11.8,RAG retrieval
+UN-02,unanswerable,What is the company's work-from-home allowance?,I don't know.,I don't know.,PASS,16.44,RAG retrieval
+CRM-01,CRM,Which plan is customer 3 on?,Standard,Customer 3 is on the Standard plan.,PASS,0.08,get_customer_details
+CRM-02,CRM,Which city does customer 5 belong to?,Mumbai,Customer 5 belongs to the city Mumbai.,PASS,0.01,get_customer_details
+ORD-01,order,What is the status of order 1042?,Shipped,Order 1042 is currently Shipped. Order date: 2026-03-20. Shipping date: 2026-03-12. No delivery date is currently recorded.,PASS,19.63,get_order_status
+ORD-02,order,Show all orders for customer 5.,1042,"Customer 5 has 4 order(s):
+
+Order 1042: Shipped. Order date: 2026-03-20. Shipping date: 2026-03-12. No delivery date is currently recorded.
+
+Order 1037: Delivered. Order date: 2026-03-15. Shipping date: 2026-03-16. Delivery date: 2026-03-19.
+
+Order 1032: Processing. Order date: 2026-03-10. No shipping date is currently recorded. No delivery date is currently recorded.
+
+Order 1027: Shipped. Order date: 2026-03-05. Shipping date: 2026-03-07. No delivery date is currently recorded.",PASS,7.2,get_customer_orders
+EMAIL-01,email,Draft a formal casual leave request email.,A non-empty email subject and body,"Subject: Casual Leave Request for Tomorrow
+
+Subject: Casual Leave Request for Tomorrow
+
+Good morning,
+
+I am writing to request casual leave for tomorrow, due to a personal reason. I understand that this may be a busy day for the team, and I apologize for any inconvenience this may cause.
+
+Thank you for your understanding.
+
+Best regards,
+[Your Name]",PASS,45.4,Email draft LLM
