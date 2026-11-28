@@ -1,0 +1,152 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    padding: 30px 15px;
+}
+
+.container {
+    max-width: 850px;
+    margin: auto;
+}
+
+header {
+    text-align: center;
+    background: #1e40af;
+    color: white;
+    padding: 25px;
+    border-radius: 12px;
+    margin-bottom: 25px;
+}
+
+header h1 {
+    margin-bottom: 10px;
+}
+
+header p {
+    color: #dbeafe;
+}
+
+section {
+    background: white;
+    padding: 22px;
+    margin-bottom: 22px;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+}
+
+h2 {
+    margin-bottom: 18px;
+    color: #1e40af;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+button:disabled {
+    background: #94a3b8;
+    cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+    width: 100%;
+    padding: 11px;
+    margin: 9px 0 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 14px;
+    font-family: Arial, sans-serif;
+}
+
+textarea {
+    resize: vertical;
+}
+
+.chat-messages {
+    min-height: 220px;
+    max-height: 400px;
+    overflow-y: auto;
+    background: #f8fafc;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+}
+
+.user-message,
+.assistant-message {
+    padding: 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.user-message {
+    background: #dbeafe;
+    margin-left: 15%;
+}
+
+.assistant-message {
+    background: #e2e8f0;
+    margin-right: 15%;
+}
+
+.chat-input {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+
+.chat-input textarea {
+    flex: 1;
+    margin: 0;
+}
+
+.chat-input button {
+    min-width: 85px;
+}
+
+.sources {
+    font-size: 13px;
+    margin: 5px 0 12px;
+    color: #475569;
+}
+
+.sources ul {
+    margin-left: 20px;
+}
+
+#uploadStatus,
+#chatStatus,
+#emailStatus {
+    margin-top: 10px;
+    font-size: 14px;
+    color: #475569;
+}
+
+.email-section label {
+    display: block;
+    font-weight: bold;
+    margin-top: 10px;
+}

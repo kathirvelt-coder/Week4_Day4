@@ -6,3 +6,5 @@ python-docx
 chromadb
 sentence-transformers
 requests
+psycopg2-binary
+python-dotenv

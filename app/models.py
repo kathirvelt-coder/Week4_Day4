@@ -1,4 +1,6 @@
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -37,4 +39,37 @@ class ChatResponse(BaseModel):
     answer: str
     sources: list[Source] = Field(
         default_factory=list
+    )
+
+
+# ==========================================
+# EMAIL DRAFT REQUEST MODEL
+# ==========================================
+
+class EmailDraftRequest(BaseModel):
+    session_id: str = Field(
+        ...,
+        min_length=1,
+        description="Conversation session ID"
+    )
+
+    tone: Literal["formal", "friendly"] = Field(
+        default="formal",
+        description="Email tone"
+    )
+
+
+# ==========================================
+# EMAIL DRAFT RESPONSE MODEL
+# ==========================================
+
+class EmailDraftResponse(BaseModel):
+    subject: str = Field(
+        ...,
+        min_length=1
+    )
+
+    body: str = Field(
+        ...,
+        min_length=1
     )

@@ -394,8 +394,135 @@ def chat_with_documents(message: str, session_id: str) -> dict:
     elif crm_question:
         print("Selected: CRM")
 
+
     else:
         print("Selected: RAG DOCUMENT SEARCH")
+
+    # --------------------------------------------------
+    # DIRECT CRM EXECUTION
+    # --------------------------------------------------
+    # Do not depend on Ollama to decide whether to call CRM.
+    # Python directly executes the approved CRM function.
+
+    if crm_question and not order_question:
+
+        customer_id_match = re.search(
+            r"\b(?:customer|client)\s*(?:id\s*)?#?\s*(\d+)\b",
+            message,
+            re.IGNORECASE
+        )
+
+        # For follow-up questions, retrieve the latest
+        # customer ID from conversation history.
+        if not customer_id_match:
+
+            for previous_message in reversed(history):
+
+                customer_id_match = re.search(
+                    r"\b(?:customer|client)\s*(?:id\s*)?#?\s*(\d+)\b",
+                    previous_message.get("content", ""),
+                    re.IGNORECASE
+                )
+
+                if customer_id_match:
+                    break
+
+        if not customer_id_match:
+            answer = "Please provide a valid customer ID."
+
+        else:
+            customer_id = int(customer_id_match.group(1))
+
+            print("\n--- EXECUTING CRM TOOL DIRECTLY ---")
+            print("Customer ID:", customer_id)
+
+            customer_result = get_customer_details(customer_id)
+
+            print("CRM RESULT:", customer_result)
+
+            if not customer_result.get("success"):
+                answer = customer_result.get(
+                    "error",
+                    "I couldn't retrieve the customer information."
+                )
+
+            else:
+                customer = customer_result.get("customer", {})
+
+                requested_fields = {
+                    "name": "name",
+                    "plan": "plan",
+                    "email": "email",
+                    "city": "city"
+                }
+
+                question_text = message.lower()
+
+                matching_fields = [
+                    field
+                    for keyword, field in requested_fields.items()
+                    if re.search(r"\b" + keyword + r"\b", question_text)
+                ]
+
+                # If the user asks for general customer details,
+                # return the available customer information.
+                if not matching_fields:
+                    matching_fields = list(requested_fields.values())
+
+                details = []
+
+                for field in matching_fields:
+                    value = customer.get(field)
+
+                    if value is not None:
+                        details.append((field, value))
+
+                if details:
+                    if len(details) == 1:
+                        field, value = details[0]
+
+                        if field == "plan":
+                            answer = (
+                                f"Customer {customer_id} is on "
+                                f"the {value} plan."
+                            )
+                        elif field == "city":
+                            answer = (
+                                f"Customer {customer_id} belongs "
+                                f"to the city {value}."
+                            )
+                        else:
+                            answer = (
+                                f"Customer {customer_id}'s "
+                                f"{field} is {value}."
+                            )
+                    else:
+                        answer = (
+                            f"Customer {customer_id} details: "
+                            + ", ".join(
+                                f"{field}: {value}"
+                                for field, value in details
+                            )
+                        )
+                else:
+                    answer = (
+                        "The CRM did not return the requested "
+                        "customer information."
+                    )
+
+        history.extend([
+            {"role": "user", "content": message},
+            {"role": "assistant", "content": answer}
+        ])
+
+        conversation_memory[session_id] = (
+            history[-MAX_HISTORY_MESSAGES:]
+        )
+
+        return {
+            "answer": answer,
+            "sources": []
+        }
 
     # Retrieve document chunks for RAG.
     results = retrieve_chunks(message)
@@ -522,11 +649,41 @@ GENERAL:
         print("\n--- DEBUG: TOOL CALLS ---")
         print(tool_calls)
 
+
         if not tool_calls:
 
             answer = assistant_message.get(
                 "content", ""
             ).strip()
+
+            # Retry CRM tool selection if Ollama
+            # does not call the required CRM tool.
+            if crm_question and attempt < 2:
+
+                messages.append(assistant_message)
+
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "This is a customer-specific CRM question. "
+                        "You MUST call the get_customer_details tool "
+                        "to retrieve the customer's information. "
+                        "Do not answer from memory or guess."
+                    )
+                })
+
+                print(
+                    f"CRM tool not called. Retrying: "
+                    f"{attempt + 1}/2"
+                )
+
+                continue
+
+            if crm_question:
+                answer = (
+                    "I couldn't retrieve the customer information. "
+                    "Please try asking again."
+                )
 
             if order_question:
                 answer = (
@@ -535,6 +692,7 @@ GENERAL:
                 )
 
             break
+
 
         if not allow_tools:
             answer = "I don't know."

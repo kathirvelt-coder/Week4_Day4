@@ -1,12 +1,21 @@
 
+
 from pathlib import Path
 
 import requests
 from fastapi import FastAPI, UploadFile, File, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.models import ChatRequest, ChatResponse
+from app.models import (
+    ChatRequest,
+    ChatResponse,
+    EmailDraftRequest,
+    EmailDraftResponse
+)
+
 from app.services.ingestion import ingest_document, list_documents
 from app.services.chat import chat_with_documents
+from app.services.email_draft import generate_email_draft
 
 
 # ==========================================
@@ -15,8 +24,24 @@ from app.services.chat import chat_with_documents
 
 app = FastAPI(
     title="Integrated AI Assistant",
-    description="Document upload and RAG question-answering API",
-    version="1.0.0"
+    description="RAG, CRM, PostgreSQL and Email Draft Assistant",
+    version="1.1.0"
+)
+
+
+# ==========================================
+# CORS CONFIGURATION
+# ==========================================
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5500",
+        "http://localhost:5500"
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Authorization"]
 )
 
 
@@ -134,4 +159,53 @@ def chat_endpoint(request: ChatRequest):
         raise HTTPException(
             status_code=500,
             detail=f"Chat request failed: {str(error)}"
+        )
+
+
+# ==========================================
+# EMAIL DRAFT ENDPOINT
+# ==========================================
+
+@app.post(
+    "/draft-email",
+    response_model=EmailDraftResponse
+)
+def draft_email_endpoint(request: EmailDraftRequest):
+
+    try:
+        result = generate_email_draft(
+            session_id=request.session_id,
+            tone=request.tone
+        )
+
+        return EmailDraftResponse(**result)
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except requests.exceptions.Timeout:
+        raise HTTPException(
+            status_code=504,
+            detail="Ollama request timed out"
+        )
+
+    except requests.exceptions.ConnectionError:
+        raise HTTPException(
+            status_code=503,
+            detail="Cannot connect to Ollama. Make sure Ollama is running."
+        )
+
+    except requests.exceptions.RequestException:
+        raise HTTPException(
+            status_code=502,
+            detail="Error communicating with Ollama"
+        )
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Email draft generation failed: {str(error)}"
         )
